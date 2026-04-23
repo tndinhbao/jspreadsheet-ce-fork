@@ -1,4 +1,6 @@
 .idea
+.DS_Store
 /package-lock.json
+/pnpm-lock.yaml
 node_modules
 /vue/package-lock.json

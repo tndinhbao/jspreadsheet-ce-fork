@@ -7,6 +7,7 @@ import { isColMerged, isRowMerged } from './merges.js';
 import { copyData, removeCopySelection, resetSelection, selectAll, updateCornerPosition, updateSelectionFromCoords } from './selection.js';
 import { copy, paste } from './copyPaste.js';
 import { openFilter } from './filter.js';
+import { insertCellRefAtCursor, highlightCells, parseFormulaRefs } from './formulaHighlight.js';
 import { loadDown, loadUp } from './lazyLoading.js';
 import { setWidth } from './columns.js';
 import { moveRow, setHeight } from './rows.js';
@@ -390,6 +391,17 @@ const mouseDownControls = function (e) {
                             // Close edition
                             if (libraryBase.jspreadsheet.current.edition) {
                                 if (libraryBase.jspreadsheet.current.edition[2] != columnId || libraryBase.jspreadsheet.current.edition[3] != rowId) {
+                                    const editorCell = libraryBase.jspreadsheet.current.edition[0];
+                                    const formulaEditor = editorCell.querySelector('.jss_formula_editor');
+                                    if (formulaEditor && formulaEditor.textContent[0] === '=') {
+                                        const cellRef = getCellNameFromCoords(parseInt(columnId), parseInt(rowId));
+                                        insertCellRefAtCursor(formulaEditor, cellRef);
+                                        highlightCells(libraryBase.jspreadsheet.current, parseFormulaRefs(formulaEditor.textContent));
+                                        formulaEditor.focus();
+                                        libraryBase.jspreadsheet.isMouseAction = false;
+                                        e.preventDefault();
+                                        return;
+                                    }
                                     closeEditor.call(libraryBase.jspreadsheet.current, libraryBase.jspreadsheet.current.edition[0], true);
                                 }
                             }

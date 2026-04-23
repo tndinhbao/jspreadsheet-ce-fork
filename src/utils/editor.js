@@ -3,6 +3,7 @@ import jSuites from 'jsuites';
 import dispatch from './dispatch.js';
 import { getMask, isFormula, updateCell } from './internal.js';
 import { setHistory } from './history.js';
+import { activateFormulaEditor, clearCellHighlights } from './formulaHighlight.js';
 
 /**
  * Open the editor
@@ -262,6 +263,19 @@ export const openEditor = function (cell, empty, e) {
                     closeEditor.call(obj, cell, true);
                 };
                 editor.scrollLeft = editor.scrollWidth;
+
+                // Formula reference highlighting
+                const formulaBlurFn = function () {
+                    closeEditor.call(obj, cell, true);
+                };
+                editor.addEventListener('input', function () {
+                    if (isFormula(this.value)) {
+                        activateFormulaEditor(obj, cell, this, this.value, formulaBlurFn);
+                    }
+                });
+                if (isFormula(value)) {
+                    activateFormulaEditor(obj, cell, editor, value, formulaBlurFn);
+                }
             }
         }
     }
@@ -316,21 +330,29 @@ export const closeEditor = function (cell, save) {
                 }
                 cell.children[0].onblur = null;
             } else {
-                value = cell.children[0].value;
-                cell.children[0].onblur = null;
+                const editorEl = cell.children[0];
+                clearCellHighlights(obj);
 
-                // Column options
-                const options = obj.options.columns && obj.options.columns[x];
+                if (editorEl && editorEl.classList.contains('jss_formula_editor')) {
+                    value = editorEl.textContent;
+                    editorEl.onblur = null;
+                } else {
+                    value = editorEl.value;
+                    editorEl.onblur = null;
 
-                if (options) {
-                    // Format
-                    const opt = getMask(options);
-                    if (opt) {
-                        // Keep numeric in the raw data
-                        if (value !== '' && !isFormula(value) && typeof value !== 'number') {
-                            const t = jSuites.mask.extract(value, opt, true);
-                            if (t && t.value !== '') {
-                                value = t.value;
+                    // Column options
+                    const options = obj.options.columns && obj.options.columns[x];
+
+                    if (options) {
+                        // Format
+                        const opt = getMask(options);
+                        if (opt) {
+                            // Keep numeric in the raw data
+                            if (value !== '' && !isFormula(value) && typeof value !== 'number') {
+                                const t = jSuites.mask.extract(value, opt, true);
+                                if (t && t.value !== '') {
+                                    value = t.value;
+                                }
                             }
                         }
                     }
@@ -356,7 +378,10 @@ export const closeEditor = function (cell, save) {
             } else if (obj.options.columns && obj.options.columns[x] && obj.options.columns[x].type == 'color') {
                 cell.children[0].color.close(true);
             } else {
-                cell.children[0].onblur = null;
+                clearCellHighlights(obj);
+                if (cell.children[0]) {
+                    cell.children[0].onblur = null;
+                }
             }
         }
 
